@@ -1,0 +1,52 @@
+{
+  "projects": [
+    {
+      "name": "Contributor welcome",
+      "owner": "Mona",
+      "status": "Active",
+      "recentActivity": "Drafted a first-contribution checklist and opened it for review.",
+      "priority": "High",
+      "summary": "Help new contributors find their first issue. Try the checklist and share any steps that need a clearer explanation."
+    },
+    {
+      "name": "Documentation refresh",
+      "owner": "Alex",
+      "status": "Active",
+      "recentActivity": "Updated the setup guide with examples for local development.",
+      "priority": "Medium",
+      "summary": "Make the guides easier to follow. Pick a page, check its examples, and suggest improvements in a small pull request."
+    },
+    {
+      "name": "Release readiness",
+      "owner": "Sam",
+      "status": "At risk",
+      "recentActivity": "Found a packaging regression during the release rehearsal.",
+      "priority": "High",
+      "summary": "The next release needs a reliable install path. Contributors can help reproduce the regression and verify the proposed fix."
+    },
+    {
+      "name": "Accessibility review",
+      "owner": "Priya",
+      "status": "Active",
+      "recentActivity": "Finished the keyboard audit and collected screen-reader feedback.",
+      "priority": "Medium",
+      "summary": "Make everyday workflows usable for everyone. Review the audit notes and help test the remaining navigation improvements."
+    },
+    {
+      "name": "Issue triage",
+      "owner": "Jordan",
+      "status": "Complete",
+      "recentActivity": "Labeled the backlog and published a list of good first issues.",
+      "priority": "Low",
+      "summary": "The backlog is ready for contributors. Browse the labeled issues and choose a well-scoped task that matches your interests."
+    },
+    {
+      "name": "Community examples",
+      "owner": "Lee",
+      "status": "Complete",
+      "recentActivity": "Merged three small examples with walkthroughs and expected output.",
+      "priority": "Low",
+      "summary": "Learn by running a focused example. Try a walkthrough and share ideas for the next contributor-led example."
+    }
+  ]
+}

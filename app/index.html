@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A contributor-friendly overview of projects, owners, priorities, and recent activity.">
+  <title>Project Pulse</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to project overview</a>
+  <div class="dashboard">
+    <header class="dashboard-header">
+      <div class="dashboard-header__intro">
+        <p class="eyebrow">Contributor dashboard</p>
+        <h1 class="dashboard-title">Project Pulse</h1>
+        <p class="dashboard-description">A shared view of what’s moving, what needs attention, and where you can help.</p>
+      </div>
+      <p class="header-note">Illustrative project data · Not live team information</p>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <div id="announcer" class="visually-hidden" role="status" aria-atomic="true"></div>
+      <div id="error-announcer" class="visually-hidden" role="alert" aria-atomic="true"></div>
+      <noscript>
+        <div class="state-message state-message--noscript">
+          <p class="state-message__title">JavaScript is needed to show projects</p>
+          <p class="state-message__body">Enable JavaScript and reload this page to load the project overview from project-data.json.</p>
+        </div>
+      </noscript>
+      <div id="state-message" class="state-message" hidden>
+        <p class="state-message__title"></p>
+        <p class="state-message__body"></p>
+      </div>
+      <div id="warning-message" class="state-message state-message--warning" hidden>
+        <p class="state-message__title"></p>
+        <p class="state-message__body"></p>
+      </div>
+
+      <div id="projects-content" aria-busy="true" hidden>
+        <section class="overview" aria-labelledby="overview-title">
+          <div class="section-heading">
+            <h2 id="overview-title">At a glance</h2>
+            <p class="section-description">A snapshot of the projects below</p>
+          </div>
+          <dl class="overview-metrics">
+            <div class="metric"><dt>Total projects</dt><dd id="metric-total">0</dd></div>
+            <div class="metric metric--active"><dt>Active</dt><dd id="metric-active">0</dd></div>
+            <div class="metric metric--at-risk"><dt>At risk</dt><dd id="metric-risk">0</dd></div>
+            <div class="metric metric--complete"><dt>Complete</dt><dd id="metric-complete">0</dd></div>
+          </dl>
+        </section>
+        <section class="projects-section" aria-labelledby="projects-title">
+          <div class="section-heading">
+            <h2 id="projects-title">Project updates</h2>
+            <p id="result-count" class="result-count"></p>
+          </div>
+          <div id="project-grid" class="project-grid"></div>
+        </section>
+      </div>
+    </main>
+    <footer class="dashboard-footer">
+      <p>Built for contributors. Project details come from project-data.json; reload to see changes.</p>
+    </footer>
+  </div>
+  <script>
+    "use strict";
+
+    const requiredFields = ["name", "owner", "status", "recentActivity", "priority"];
+    const statusClasses = new Map([
+      ["active", "active"], ["at risk", "at-risk"], ["complete", "complete"]
+    ]);
+    const priorityClasses = new Map([
+      ["high", "high"], ["medium", "medium"], ["low", "low"]
+    ]);
+    const summaryFallback = "No summary yet. Check recent activity for the latest update.";
+    const stateMessage = document.getElementById("state-message");
+    const warningMessage = document.getElementById("warning-message");
+    const content = document.getElementById("projects-content");
+    const announcer = document.getElementById("announcer");
+    const errorAnnouncer = document.getElementById("error-announcer");
+
+    function element(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function showMessage(panel, title, body) {
+      panel.querySelector(".state-message__title").textContent = title;
+      panel.querySelector(".state-message__body").textContent = body;
+      panel.hidden = false;
+    }
+
+    function showState(kind, title, body) {
+      stateMessage.className = "state-message state-message--" + kind;
+      showMessage(stateMessage, title, body);
+    }
+
+    function validateProject(record) {
+      if (record === null || typeof record !== "object" || Array.isArray(record)) return null;
+      if (!requiredFields.every(field =>
+        typeof record[field] === "string" && record[field].trim().length > 0
+      )) return null;
+
+      const project = {};
+      for (const field of requiredFields) project[field] = record[field].trim();
+      project.summary = typeof record.summary === "string" && record.summary.trim()
+        ? record.summary.trim() : summaryFallback;
+      return project;
+    }
+
+    function metadataRow(label, value) {
+      const row = element("div", "metadata-row");
+      const description = element("dd");
+      if (typeof value === "string") description.textContent = value;
+      else description.append(value);
+      row.append(element("dt", "", label), description);
+      return row;
+    }
+
+    function createCard(project, index) {
+      const status = statusClasses.get(project.status.toLowerCase()) || "unknown";
+      const priority = priorityClasses.get(project.priority.toLowerCase()) || "unknown";
+      const card = element("article", "project-card");
+      if (status !== "unknown") card.classList.add("project-card--" + status);
+      const titleId = "project-title-" + index;
+      card.setAttribute("aria-labelledby", titleId);
+      const header = element("header", "project-card__header");
+      const title = element("h3", "project-card__title", project.name);
+      title.id = titleId;
+      header.append(title, element("span", "badge badge--status status--" + status,
+        "Status: " + project.status));
+      const metadata = element("dl", "project-card__metadata");
+      metadata.append(
+        metadataRow("Owner", project.owner),
+        metadataRow("Priority", element("span", "badge priority--" + priority, project.priority)),
+        metadataRow("Recent activity", project.recentActivity)
+      );
+      card.append(header, element("p", "project-card__summary", project.summary), metadata);
+      return card;
+    }
+
+    function renderProjects(projects) {
+      const grid = document.getElementById("project-grid");
+      const cards = document.createDocumentFragment();
+      const counts = { active: 0, "at-risk": 0, complete: 0 };
+      projects.forEach((project, index) => {
+        cards.append(createCard(project, index));
+        const status = statusClasses.get(project.status.toLowerCase());
+        if (status) counts[status] += 1;
+      });
+      grid.replaceChildren(cards);
+      document.getElementById("metric-total").textContent = projects.length;
+      document.getElementById("metric-active").textContent = counts.active;
+      document.getElementById("metric-risk").textContent = counts["at-risk"];
+      document.getElementById("metric-complete").textContent = counts.complete;
+      document.getElementById("result-count").textContent =
+        projects.length + (projects.length === 1 ? " project" : " projects");
+      stateMessage.hidden = true;
+      content.hidden = false;
+    }
+
+    async function loadProjects() {
+      showState("loading", "Loading project updates", "Reading the latest snapshot from project-data.json.");
+      announcer.textContent = "Loading project updates.";
+      try {
+        const response = await fetch("project-data.json", { cache: "no-store" });
+        if (!response.ok) {
+          throw new Error("Could not fetch project-data.json (HTTP " + response.status + ").");
+        }
+        let data;
+        try {
+          data = await response.json();
+        } catch {
+          throw new Error("project-data.json is not valid JSON.");
+        }
+        if (data === null || typeof data !== "object" || Array.isArray(data) ||
+            !Array.isArray(data.projects)) {
+          throw new Error("project-data.json must contain a top-level projects array.");
+        }
+        if (data.projects.length === 0) {
+          showState("empty", "No projects yet", "Add projects to project-data.json, then reload this page.");
+          announcer.textContent = "Loaded 0 projects. No projects yet.";
+          return;
+        }
+        const projects = data.projects.map(validateProject).filter(project => project !== null);
+        if (projects.length === 0) {
+          throw new Error("No usable project records. Each project needs nonempty text for name, owner, status, recentActivity, and priority.");
+        }
+        renderProjects(projects);
+        const skipped = data.projects.length - projects.length;
+        let announcement = "Loaded " + projects.length + (projects.length === 1 ? " project." : " projects.");
+        if (skipped > 0) {
+          const warning = "Skipped " + skipped + (skipped === 1 ? " invalid record." : " invalid records.");
+          showMessage(warningMessage, "Some project records could not be shown",
+            warning + " Each project needs nonempty text for name, owner, status, recentActivity, and priority.");
+          announcement += " " + warning;
+        }
+        announcer.textContent = announcement;
+      } catch (error) {
+        const detail = error instanceof TypeError
+          ? "Could not reach project-data.json. Check your connection and serve this dashboard over HTTP."
+          : error.message;
+        showState("error", "Project updates couldn’t load", detail + " Fix the data or connection, then reload this page.");
+        content.hidden = true;
+        warningMessage.hidden = true;
+        announcer.textContent = "";
+        errorAnnouncer.textContent = "Project updates couldn’t load. " + detail;
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    }
+
+    loadProjects();
+  </script>
+</body>
+</html>
